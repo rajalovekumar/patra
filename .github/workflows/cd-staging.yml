@@ -1,0 +1,18 @@
+name: Deploy Staging
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build Docker images
+        run: |
+          docker compose build api web
+
+      - name: Deploy notification
+        run: echo "Staging deployment ready - configure your K8s cluster to pull images"

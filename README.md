@@ -1,99 +1,85 @@
 # MailSphere AI
 
-Enterprise-grade email platform combining the best of Gmail, Outlook, Superhuman, Spark, Front, and Missive — with powerful native AI capabilities.
+Enterprise-grade email platform combining Gmail, Outlook, Superhuman, Spark, Front, and Missive capabilities with native AI integration.
 
-## Status
+## Quick Start
 
-**Phase 0: Architecture & Design** — Complete
+```bash
+cp .env.example .env
+docker compose up -d
+```
 
-The project is in active development. See [Implementation Plan](docs/implementation-plan.md) for the phased delivery schedule.
+- **Web**: http://localhost:3000
+- **API**: http://localhost:4000
+- **Swagger**: http://localhost:4000/api/docs
+- **MailHog**: http://localhost:8025
 
-## Features (Planned)
+**Login**: `admin@mailsphere.ai` / `MailSphere123!`
 
-- **Email** — IMAP/SMTP/POP3, Gmail API, Microsoft Graph API sync
-- **Inbox** — Threading, folders, labels, snooze, archive, batch operations
-- **Compose** — Rich text editor, attachments, templates, signatures, schedule send, undo send
-- **Search** — Full-text and natural language search powered by Elasticsearch
-- **AI** — Reply, summary, rewrite, translate, categorization, spam detection, and 12 more features
-- **Contacts** — CRM-style contact management with email timeline
-- **Calendar** — Events, Google/Microsoft sync, meeting rooms
+## Development
+
+```bash
+./scripts/setup.sh   # One-time setup
+pnpm dev             # Start API + Web
+```
+
+## Features
+
+- **Email** — IMAP/SMTP sync, Gmail API, Microsoft Graph, threading, compose, send, undo send, schedule send
+- **Inbox** — Folders, labels, snooze, archive, batch operations, virtual scrolling
+- **Compose** — TipTap rich text editor, attachments, templates, signatures
+- **Search** — Elasticsearch full-text + natural language search
+- **AI** — Reply, summary, rewrite, translate, categorization, spam detection (OpenAI/Anthropic/Gemini)
+- **Contacts** — CRM with email timeline
+- **Calendar** — Events with Google/Microsoft sync
 - **Tasks** — Kanban board, email-to-task conversion
-- **Teams** — Shared mailboxes, delegation, collision detection, internal notes
-- **Admin** — User management, analytics, audit logs, AI usage tracking
+- **Teams** — Shared mailboxes, delegation, collision detection
+- **Admin** — User management, analytics, audit logs, AI usage
+- **Auth** — JWT, Google/Microsoft OAuth, WebAuthn passkeys, 2FA TOTP
 
 ## Tech Stack
 
 | Layer | Technology |
 |-------|-----------|
-| Frontend | Next.js, React, TypeScript, TailwindCSS, ShadCN UI |
-| Backend | NestJS, TypeScript |
-| Database | PostgreSQL + Prisma ORM |
+| Frontend | Next.js 15, React 19, TailwindCSS, ShadCN UI, TanStack Query, TipTap |
+| Backend | NestJS, Prisma, BullMQ, Socket.io, GraphQL |
+| Database | PostgreSQL |
 | Search | Elasticsearch |
-| Cache / Queue | Redis + BullMQ |
-| Storage | S3-compatible (MinIO locally) |
-| Realtime | WebSockets (Socket.io) |
+| Cache/Queue | Redis |
+| Storage | S3 (MinIO) |
 | AI | OpenAI, Anthropic, Google Gemini |
-| Auth | JWT, OAuth (Google/Microsoft), WebAuthn Passkeys, 2FA |
-| Deployment | Docker Compose, Kubernetes |
 
 ## Project Structure
 
 ```
-mailsphere-ai/
-├── apps/
-│   ├── api/          # NestJS backend
-│   └── web/          # Next.js frontend
-├── packages/
-│   ├── database/     # Prisma schema & client
-│   ├── shared/       # Shared types & utilities
-│   └── email-protocols/  # IMAP/SMTP/Gmail/Graph adapters
-├── docker/           # Docker configurations
-├── k8s/              # Kubernetes manifests
-├── docs/             # Architecture, API, UI documentation
-└── scripts/          # Setup & utility scripts
+apps/api/          NestJS backend (REST + GraphQL + WebSocket)
+apps/web/          Next.js frontend
+packages/database/ Prisma schema (46 tables)
+packages/shared/   Shared types & validators
+packages/email-protocols/ IMAP/SMTP adapters
+docker/            Dockerfiles
+k8s/               Kubernetes manifests
+docs/              Architecture, API, deployment docs
 ```
 
 ## Documentation
 
-| Document | Description |
-|----------|-------------|
-| [System Architecture](docs/architecture/system-architecture.md) | High-level architecture, data flows, security |
-| [Folder Structure](docs/architecture/folder-structure.md) | Complete project directory layout |
-| [ER Diagram](docs/diagrams/er-diagram.md) | Database entity relationships (46 tables) |
-| [REST API](docs/api/openapi.yaml) | OpenAPI 3.1 specification (50+ endpoints) |
-| [GraphQL Schema](docs/api/graphql-schema.md) | GraphQL queries, mutations, subscriptions |
-| [UI Wireframes](docs/ui/wireframes.md) | Screen layouts for all major views |
-| [Design System](docs/ui/design-system.md) | Colors, typography, components, shortcuts |
-| [Implementation Plan](docs/implementation-plan.md) | Phased delivery schedule |
+- [System Architecture](docs/architecture/system-architecture.md)
+- [API (OpenAPI)](docs/api/openapi.yaml)
+- [GraphQL Schema](docs/api/graphql-schema.md)
+- [Deployment Guide](docs/deployment/deployment-guide.md)
+- [Implementation Plan](docs/implementation-plan.md)
 
-## Getting Started
+## Scripts
 
-> Phase 1 will add Docker Compose and development setup instructions.
-> The full stack will be startable with `docker compose up`.
-
-### Prerequisites
-
-- Node.js 20+
-- pnpm 9+
-- Docker & Docker Compose
-
-### Environment Setup
-
-```bash
-cp .env.example .env
-# Edit .env with your configuration
-```
-
-## Development Phases
-
-| Phase | Status | Description |
-|-------|--------|-------------|
-| 0 | ✅ Complete | Architecture, schema, API contracts, wireframes |
-| 1 | Pending | Auth, infrastructure, Docker setup |
-| 2 | Pending | Email sync, inbox, compose, send |
-| 3 | Pending | Search, labels, rules, contacts, calendar, tasks |
-| 4 | Pending | AI features, teams, notifications, admin |
-| 5 | Pending | Testing, security, performance, deployment |
+| Command | Description |
+|---------|-------------|
+| `docker compose up -d` | Start full stack |
+| `pnpm dev` | Dev mode (API + Web) |
+| `pnpm build` | Build all packages |
+| `pnpm test` | Run tests |
+| `pnpm db:migrate` | Run Prisma migrations |
+| `pnpm db:seed` | Seed admin/demo users |
 
 ## License
 

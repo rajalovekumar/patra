@@ -1,0 +1,45 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mailsphere-web
+  labels:
+    app: mailsphere-web
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: mailsphere-web
+  template:
+    metadata:
+      labels:
+        app: mailsphere-web
+    spec:
+      containers:
+        - name: web
+          image: mailsphere/web:latest
+          ports:
+            - containerPort: 3000
+          env:
+            - name: NEXT_PUBLIC_API_URL
+              value: "https://api.mailsphere.ai/api/v1"
+            - name: NEXT_PUBLIC_WS_URL
+              value: "https://api.mailsphere.ai"
+          resources:
+            requests:
+              memory: "128Mi"
+              cpu: "100m"
+            limits:
+              memory: "256Mi"
+              cpu: "250m"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mailsphere-web
+spec:
+  selector:
+    app: mailsphere-web
+  ports:
+    - port: 3000
+      targetPort: 3000
+  type: ClusterIP
