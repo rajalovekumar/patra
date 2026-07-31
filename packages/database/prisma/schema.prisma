@@ -1,0 +1,1391 @@
+// MailSphere AI – Production Database Schema
+// https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ═══════════════════════════════════════════════════════════════
+// ENUMS
+// ═══════════════════════════════════════════════════════════════
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+  PENDING_VERIFICATION
+}
+
+enum AuthProvider {
+  LOCAL
+  GOOGLE
+  MICROSOFT
+  PASSKEY
+}
+
+enum TwoFactorMethod {
+  TOTP
+  SMS
+  EMAIL
+}
+
+enum EmailAccountProvider {
+  IMAP
+  SMTP
+  POP3
+  GMAIL_API
+  MICROSOFT_GRAPH
+}
+
+enum EmailAccountStatus {
+  ACTIVE
+  SYNCING
+  ERROR
+  DISCONNECTED
+  PAUSED
+}
+
+enum FolderType {
+  INBOX
+  SENT
+  DRAFTS
+  SPAM
+  TRASH
+  ARCHIVE
+  STARRED
+  IMPORTANT
+  SNOOZED
+  CUSTOM
+  SHARED
+}
+
+enum MessageDirection {
+  INBOUND
+  OUTBOUND
+}
+
+enum MessageStatus {
+  DRAFT
+  QUEUED
+  SENDING
+  SENT
+  DELIVERED
+  FAILED
+  SCHEDULED
+}
+
+enum RecipientType {
+  TO
+  CC
+  BCC
+}
+
+enum Priority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
+
+enum AttachmentDisposition {
+  ATTACHMENT
+  INLINE
+}
+
+enum ContactSource {
+  MANUAL
+  IMPORTED
+  AUTO_CREATED
+  CRM_SYNC
+}
+
+enum EventStatus {
+  CONFIRMED
+  TENTATIVE
+  CANCELLED
+}
+
+enum EventVisibility {
+  PUBLIC
+  PRIVATE
+  CONFIDENTIAL
+}
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  IN_REVIEW
+  BLOCKED
+  DONE
+  CANCELLED
+}
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum NotificationChannel {
+  IN_APP
+  DESKTOP
+  BROWSER_PUSH
+  EMAIL
+  SOUND
+}
+
+enum NotificationType {
+  NEW_EMAIL
+  MENTION
+  TASK_ASSIGNED
+  TASK_DUE
+  CALENDAR_REMINDER
+  SHARED_INBOX
+  COLLISION_WARNING
+  SYSTEM
+  AI_SUGGESTION
+}
+
+enum AuditAction {
+  CREATE
+  READ
+  UPDATE
+  DELETE
+  LOGIN
+  LOGOUT
+  EXPORT
+  IMPORT
+  PERMISSION_CHANGE
+  SETTINGS_CHANGE
+  EMAIL_SEND
+  EMAIL_DELETE
+  RULE_TRIGGER
+  API_ACCESS
+}
+
+enum RuleTrigger {
+  ON_RECEIVE
+  ON_SEND
+  SCHEDULED
+}
+
+enum RuleConditionOperator {
+  CONTAINS
+  NOT_CONTAINS
+  EQUALS
+  NOT_EQUALS
+  STARTS_WITH
+  ENDS_WITH
+  REGEX
+  GREATER_THAN
+  LESS_THAN
+  IS_TRUE
+  IS_FALSE
+}
+
+enum RuleActionType {
+  MOVE_TO_FOLDER
+  ADD_LABEL
+  REMOVE_LABEL
+  FORWARD
+  AUTO_REPLY
+  MARK_READ
+  MARK_UNREAD
+  STAR
+  ARCHIVE
+  DELETE
+  SET_PRIORITY
+  WEBHOOK
+  RUN_AI
+}
+
+enum AiProvider {
+  OPENAI
+  ANTHROPIC
+  GOOGLE_GEMINI
+}
+
+enum AiFeature {
+  REPLY
+  SUMMARY
+  REWRITE
+  TRANSLATE
+  TONE
+  GRAMMAR
+  PRIORITY_DETECTION
+  SPAM_DETECTION
+  CATEGORIZATION
+  AUTO_LABEL
+  EMAIL_EXTRACTION
+  MEETING_DETECTION
+  TASK_EXTRACTION
+  SMART_FOLLOW_UP
+  REMINDER
+  DRAFT_GENERATOR
+  SIGNATURE_GENERATOR
+  SEARCH_ASSISTANT
+}
+
+enum SharedMailboxRole {
+  OWNER
+  ADMIN
+  MEMBER
+  VIEWER
+}
+
+enum DelegationPermission {
+  READ
+  SEND_AS
+  SEND_ON_BEHALF
+  FULL_ACCESS
+}
+
+enum DomainStatus {
+  PENDING
+  VERIFIED
+  FAILED
+}
+
+enum ApiKeyScope {
+  READ
+  WRITE
+  ADMIN
+  WEBHOOK
+}
+
+enum Theme {
+  LIGHT
+  DARK
+  SYSTEM
+}
+
+enum EmailQueueStatus {
+  PENDING
+  PROCESSING
+  SENT
+  FAILED
+  RETRYING
+}
+
+enum SyncStatus {
+  IDLE
+  SYNCING
+  COMPLETED
+  FAILED
+}
+
+enum CalendarProvider {
+  GOOGLE
+  MICROSOFT
+  INTERNAL
+}
+
+enum RecurrenceFrequency {
+  DAILY
+  WEEKLY
+  MONTHLY
+  YEARLY
+}
+
+// ═══════════════════════════════════════════════════════════════
+// ORGANIZATION & MULTI-TENANCY
+// ═══════════════════════════════════════════════════════════════
+
+model Organization {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  logoUrl     String?  @map("logo_url")
+  website     String?
+  plan        String   @default("enterprise")
+  storageQuotaBytes BigInt @default(107374182400) @map("storage_quota_bytes") // 100GB
+  userQuota   Int      @default(100) @map("user_quota")
+  settings    Json     @default("{}")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  users            User[]
+  domains          Domain[]
+  roles            Role[]
+  sharedMailboxes  SharedMailbox[]
+  auditLogs        AuditLog[]
+  apiKeys          ApiKey[]
+  meetingRooms     MeetingRoom[]
+
+  @@map("organizations")
+}
+
+model Domain {
+  id             String       @id @default(cuid())
+  organizationId String       @map("organization_id")
+  domain         String       @unique
+  status         DomainStatus @default(PENDING)
+  dkimSelector   String?      @map("dkim_selector")
+  dkimPublicKey  String?      @map("dkim_public_key") @db.Text
+  spfRecord      String?      @map("spf_record")
+  dmarcRecord    String?      @map("dmarc_record")
+  verifiedAt     DateTime?    @map("verified_at")
+  createdAt      DateTime     @default(now()) @map("created_at")
+  updatedAt      DateTime     @updatedAt @map("updated_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@map("domains")
+}
+
+// ═══════════════════════════════════════════════════════════════
+// USERS & AUTHENTICATION
+// ═══════════════════════════════════════════════════════════════
+
+model User {
+  id              String     @id @default(cuid())
+  organizationId  String?    @map("organization_id")
+  email           String     @unique
+  emailVerified   Boolean    @default(false) @map("email_verified")
+  passwordHash    String?    @map("password_hash")
+  firstName       String     @map("first_name")
+  lastName        String     @map("last_name")
+  displayName     String?    @map("display_name")
+  avatarUrl       String?    @map("avatar_url")
+  phone           String?
+  status          UserStatus @default(PENDING_VERIFICATION)
+  authProvider    AuthProvider @default(LOCAL) @map("auth_provider")
+  theme           Theme      @default(SYSTEM)
+  locale          String     @default("en")
+  timezone        String     @default("UTC")
+  lastLoginAt     DateTime?  @map("last_login_at")
+  lastActiveAt    DateTime?  @map("last_active_at")
+  settings        Json       @default("{}")
+  keyboardShortcuts Json     @default("{}") @map("keyboard_shortcuts")
+  createdAt       DateTime   @default(now()) @map("created_at")
+  updatedAt       DateTime   @updatedAt @map("updated_at")
+  deletedAt       DateTime?  @map("deleted_at")
+
+  organization         Organization?          @relation(fields: [organizationId], references: [id])
+  sessions             UserSession[]
+  refreshTokens        RefreshToken[]
+  oauthConnections     OAuthConnection[]
+  passkeyCredentials   PasskeyCredential[]
+  twoFactorSecrets     TwoFactorSecret[]
+  emailAccounts        EmailAccount[]
+  labels               Label[]
+  contacts             Contact[]
+  calendars            Calendar[]
+  tasks                Task[]                 @relation("TaskCreator")
+  assignedTasks        Task[]                 @relation("TaskAssignee")
+  taskComments         TaskComment[]
+  notifications        Notification[]
+  notificationPrefs    NotificationPreference[]
+  signatures           Signature[]
+  templates            EmailTemplate[]
+  rules                Rule[]
+  blockedSenders       BlockedSender[]
+  vacationResponders   VacationResponder[]
+  aliases              EmailAlias[]
+  userRoles            UserRole[]
+  sharedMailboxMembers SharedMailboxMember[]
+  delegationsGranted   Delegation[]           @relation("Delegator")
+  delegationsReceived  Delegation[]           @relation("Delegate")
+  internalNotes        InternalNote[]
+  collisionLocks       CollisionLock[]
+  aiUsageLogs          AiUsageLog[]
+  auditLogs            AuditLog[]
+  apiKeys              ApiKey[]
+  snoozedEmails        SnoozedEmail[]
+  readReceipts         ReadReceipt[]
+
+  @@index([organizationId])
+  @@index([email])
+  @@index([status])
+  @@map("users")
+}
+
+model UserSession {
+  id           String   @id @default(cuid())
+  userId       String   @map("user_id")
+  token        String   @unique
+  ipAddress    String?  @map("ip_address")
+  userAgent    String?  @map("user_agent") @db.Text
+  deviceName   String?  @map("device_name")
+  expiresAt    DateTime @map("expires_at")
+  createdAt    DateTime @default(now()) @map("created_at")
+  lastActiveAt DateTime @default(now()) @map("last_active_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("user_sessions")
+}
+
+model RefreshToken {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  token     String   @unique
+  family    String
+  expiresAt DateTime @map("expires_at")
+  revokedAt DateTime? @map("revoked_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([family])
+  @@map("refresh_tokens")
+}
+
+model OAuthConnection {
+  id             String       @id @default(cuid())
+  userId         String       @map("user_id")
+  provider       AuthProvider
+  providerUserId String       @map("provider_user_id")
+  accessToken    String       @map("access_token") @db.Text
+  refreshToken   String?      @map("refresh_token") @db.Text
+  tokenExpiresAt DateTime?    @map("token_expires_at")
+  scopes         String[]
+  metadata       Json         @default("{}")
+  createdAt      DateTime     @default(now()) @map("created_at")
+  updatedAt      DateTime     @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerUserId])
+  @@index([userId])
+  @@map("oauth_connections")
+}
+
+model PasskeyCredential {
+  id           String   @id @default(cuid())
+  userId       String   @map("user_id")
+  credentialId String   @unique @map("credential_id")
+  publicKey    Bytes    @map("public_key")
+  counter      BigInt   @default(0)
+  deviceType   String   @map("device_type")
+  backedUp     Boolean  @default(false) @map("backed_up")
+  transports   String[]
+  name         String
+  lastUsedAt   DateTime? @map("last_used_at")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("passkey_credentials")
+}
+
+model TwoFactorSecret {
+  id        String          @id @default(cuid())
+  userId    String          @map("user_id")
+  method    TwoFactorMethod
+  secret    String?
+  isEnabled Boolean         @default(false) @map("is_enabled")
+  backupCodes String[]      @map("backup_codes")
+  createdAt DateTime        @default(now()) @map("created_at")
+  updatedAt DateTime        @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, method])
+  @@map("two_factor_secrets")
+}
+
+// ═══════════════════════════════════════════════════════════════
+// RBAC – ROLES & PERMISSIONS
+// ═══════════════════════════════════════════════════════════════
+
+model Role {
+  id             String   @id @default(cuid())
+  organizationId String?  @map("organization_id")
+  name           String
+  slug           String
+  description    String?
+  isSystem       Boolean  @default(false) @map("is_system")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  organization    Organization?    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  rolePermissions RolePermission[]
+  userRoles       UserRole[]
+
+  @@unique([organizationId, slug])
+  @@map("roles")
+}
+
+model Permission {
+  id          String   @id @default(cuid())
+  resource    String
+  action      String
+  description String?
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  rolePermissions RolePermission[]
+
+  @@unique([resource, action])
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       String @map("role_id")
+  permissionId String @map("permission_id")
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model UserRole {
+  userId    String   @map("user_id")
+  roleId    String   @map("role_id")
+  grantedAt DateTime @default(now()) @map("granted_at")
+  grantedBy String?  @map("granted_by")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, roleId])
+  @@map("user_roles")
+}
+
+// ═══════════════════════════════════════════════════════════════
+// EMAIL ACCOUNTS & SYNC
+// ═══════════════════════════════════════════════════════════════
+
+model EmailAccount {
+  id              String               @id @default(cuid())
+  userId          String               @map("user_id")
+  email           String
+  displayName     String?              @map("display_name")
+  provider        EmailAccountProvider
+  status          EmailAccountStatus   @default(ACTIVE)
+  isPrimary       Boolean              @default(false) @map("is_primary")
+  imapHost        String?              @map("imap_host")
+  imapPort        Int?                 @map("imap_port")
+  imapSecure      Boolean              @default(true) @map("imap_secure")
+  smtpHost        String?              @map("smtp_host")
+  smtpPort        Int?                 @map("smtp_port")
+  smtpSecure      Boolean              @default(true) @map("smtp_secure")
+  credentialsEnc  String?              @map("credentials_enc") @db.Text
+  oauthTokenEnc   String?              @map("oauth_token_enc") @db.Text
+  syncStatus      SyncStatus           @default(IDLE) @map("sync_status")
+  lastSyncAt      DateTime?            @map("last_sync_at")
+  lastSyncError   String?              @map("last_sync_error") @db.Text
+  syncCursor      String?              @map("sync_cursor")
+  settings        Json                 @default("{}")
+  createdAt       DateTime             @default(now()) @map("created_at")
+  updatedAt       DateTime             @updatedAt @map("updated_at")
+
+  user    User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  folders Folder[]
+  threads EmailThread[]
+  aliases EmailAlias[]
+
+  @@unique([userId, email])
+  @@index([userId])
+  @@index([status])
+  @@map("email_accounts")
+}
+
+model EmailAlias {
+  id             String   @id @default(cuid())
+  userId         String   @map("user_id")
+  emailAccountId String   @map("email_account_id")
+  aliasEmail     String   @map("alias_email")
+  displayName    String?  @map("display_name")
+  isDefault      Boolean  @default(false) @map("is_default")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  emailAccount EmailAccount @relation(fields: [emailAccountId], references: [id], onDelete: Cascade)
+
+  @@unique([emailAccountId, aliasEmail])
+  @@index([userId])
+  @@map("email_aliases")
+}
+
+// ═══════════════════════════════════════════════════════════════
+// FOLDERS & LABELS
+// ═══════════════════════════════════════════════════════════════
+
+model Folder {
+  id             String     @id @default(cuid())
+  emailAccountId String     @map("email_account_id")
+  name           String
+  type           FolderType @default(CUSTOM)
+  externalId     String?    @map("external_id")
+  parentId       String?    @map("parent_id")
+  sortOrder      Int        @default(0) @map("sort_order")
+  unreadCount    Int        @default(0) @map("unread_count")
+  totalCount     Int        @default(0) @map("total_count")
+  isPinned       Boolean    @default(false) @map("is_pinned")
+  createdAt      DateTime   @default(now()) @map("created_at")
+  updatedAt      DateTime   @updatedAt @map("updated_at")
+
+  emailAccount EmailAccount  @relation(fields: [emailAccountId], references: [id], onDelete: Cascade)
+  parent       Folder?       @relation("FolderHierarchy", fields: [parentId], references: [id])
+  children     Folder[]      @relation("FolderHierarchy")
+  messages     EmailMessage[]
+
+  @@unique([emailAccountId, externalId])
+  @@index([emailAccountId])
+  @@index([type])
+  @@map("folders")
+}
+
+model Label {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  name      String
+  color     String   @default("#6366f1")
+  isSystem  Boolean  @default(false) @map("is_system")
+  sortOrder Int      @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user           User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messageLabels  MessageLabel[]
+  ruleActions    RuleAction[]
+
+  @@unique([userId, name])
+  @@index([userId])
+  @@map("labels")
+}
+
+// ═══════════════════════════════════════════════════════════════
+// EMAIL THREADS & MESSAGES
+// ═══════════════════════════════════════════════════════════════
+
+model EmailThread {
+  id             String    @id @default(cuid())
+  emailAccountId String    @map("email_account_id")
+  subject        String
+  snippet        String?   @db.Text
+  participants   String[]
+  messageCount   Int       @default(0) @map("message_count")
+  unreadCount    Int       @default(0) @map("unread_count")
+  hasAttachments Boolean   @default(false) @map("has_attachments")
+  isStarred      Boolean   @default(false) @map("is_starred")
+  isImportant    Boolean   @default(false) @map("is_important")
+  isPinned       Boolean   @default(false) @map("is_pinned")
+  lastMessageAt  DateTime  @map("last_message_at")
+  externalId     String?   @map("external_id")
+  aiSummary      String?   @map("ai_summary") @db.Text
+  aiCategory     String?   @map("ai_category")
+  aiPriority     Priority? @map("ai_priority")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  emailAccount EmailAccount   @relation(fields: [emailAccountId], references: [id], onDelete: Cascade)
+  messages     EmailMessage[]
+  snoozed      SnoozedEmail[]
+  internalNotes InternalNote[]
+  collisionLocks CollisionLock[]
+  tasks        Task[]
+
+  @@unique([emailAccountId, externalId])
+  @@index([emailAccountId])
+  @@index([lastMessageAt])
+  @@index([isStarred])
+  @@index([isImportant])
+  @@map("email_threads")
+}
+
+model EmailMessage {
+  id             String           @id @default(cuid())
+  threadId       String           @map("thread_id")
+  folderId       String?          @map("folder_id")
+  messageId      String?          @map("message_id")
+  inReplyTo      String?          @map("in_reply_to")
+  references     String[]
+  direction      MessageDirection
+  status         MessageStatus    @default(DELIVERED)
+  fromAddress    String           @map("from_address")
+  fromName       String?          @map("from_name")
+  subject        String
+  bodyText       String?          @map("body_text") @db.Text
+  bodyHtml       String?          @map("body_html") @db.Text
+  bodyMarkdown   String?          @map("body_markdown") @db.Text
+  snippet        String?          @db.Text
+  priority       Priority         @default(NORMAL)
+  isRead         Boolean          @default(false) @map("is_read")
+  isStarred      Boolean          @default(false) @map("is_starred")
+  isImportant    Boolean          @default(false) @map("is_important")
+  isDraft        Boolean          @default(false) @map("is_draft")
+  isSpam         Boolean          @default(false) @map("is_spam")
+  isDeleted      Boolean          @default(false) @map("is_deleted")
+  isArchived     Boolean          @default(false) @map("is_archived")
+  hasAttachments Boolean          @default(false) @map("has_attachments")
+  scheduledAt    DateTime?        @map("scheduled_at")
+  sentAt         DateTime?        @map("sent_at")
+  receivedAt     DateTime?        @map("received_at")
+  externalId     String?          @map("external_id")
+  headers        Json             @default("{}")
+  sizeBytes      Int              @default(0) @map("size_bytes")
+  undoToken      String?          @unique @map("undo_token")
+  undoExpiresAt  DateTime?        @map("undo_expires_at")
+  aiProcessed    Boolean          @default(false) @map("ai_processed")
+  createdAt      DateTime         @default(now()) @map("created_at")
+  updatedAt      DateTime         @updatedAt @map("updated_at")
+
+  thread       EmailThread      @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  folder       Folder?          @relation(fields: [folderId], references: [id])
+  recipients   EmailRecipient[]
+  attachments  Attachment[]
+  messageLabels MessageLabel[]
+  readReceipts ReadReceipt[]
+  snoozed      SnoozedEmail[]
+  tasks        Task[]
+
+  @@unique([threadId, externalId])
+  @@index([threadId])
+  @@index([folderId])
+  @@index([fromAddress])
+  @@index([status])
+  @@index([scheduledAt])
+  @@index([receivedAt])
+  @@index([isRead])
+  @@map("email_messages")
+}
+
+model EmailRecipient {
+  id        String        @id @default(cuid())
+  messageId String        @map("message_id")
+  type      RecipientType
+  address   String
+  name      String?
+
+  message EmailMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@index([messageId])
+  @@index([address])
+  @@map("email_recipients")
+}
+
+model MessageLabel {
+  messageId String   @map("message_id")
+  labelId   String   @map("label_id")
+  appliedAt DateTime @default(now()) @map("applied_at")
+
+  message EmailMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  label   Label        @relation(fields: [labelId], references: [id], onDelete: Cascade)
+
+  @@id([messageId, labelId])
+  @@map("message_labels")
+}
+
+model Attachment {
+  id           String                @id @default(cuid())
+  messageId    String                @map("message_id")
+  filename     String
+  contentType  String                @map("content_type")
+  sizeBytes    Int                   @map("size_bytes")
+  disposition  AttachmentDisposition @default(ATTACHMENT)
+  contentId    String?               @map("content_id")
+  storageKey   String                @map("storage_key")
+  storageUrl   String?               @map("storage_url")
+  checksum     String?
+  isScanned    Boolean               @default(false) @map("is_scanned")
+  scanResult   String?               @map("scan_result")
+  createdAt    DateTime              @default(now()) @map("created_at")
+
+  message EmailMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@index([messageId])
+  @@index([storageKey])
+  @@map("attachments")
+}
+
+model ReadReceipt {
+  id        String   @id @default(cuid())
+  messageId String   @map("message_id")
+  userId    String   @map("user_id")
+  readAt    DateTime @default(now()) @map("read_at")
+  ipAddress String?  @map("ip_address")
+  userAgent String?  @map("user_agent") @db.Text
+
+  message EmailMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user    User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([messageId, userId])
+  @@index([messageId])
+  @@map("read_receipts")
+}
+
+model SnoozedEmail {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  threadId  String   @map("thread_id")
+  messageId String?  @map("message_id")
+  snoozeUntil DateTime @map("snooze_until")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user    User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  thread  EmailThread   @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  message EmailMessage? @relation(fields: [messageId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([snoozeUntil])
+  @@map("snoozed_emails")
+}
+
+// ═══════════════════════════════════════════════════════════════
+// COMPOSER – SIGNATURES & TEMPLATES
+// ═══════════════════════════════════════════════════════════════
+
+model Signature {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  name      String
+  content   String   @db.Text
+  isHtml    Boolean  @default(true) @map("is_html")
+  isDefault Boolean  @default(false) @map("is_default")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("signatures")
+}
+
+model EmailTemplate {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  name      String
+  subject   String?
+  body      String   @db.Text
+  isHtml    Boolean  @default(true) @map("is_html")
+  category  String?
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("email_templates")
+}
+
+// ═══════════════════════════════════════════════════════════════
+// CONTACTS (CRM)
+// ═══════════════════════════════════════════════════════════════
+
+model Contact {
+  id          String        @id @default(cuid())
+  userId      String        @map("user_id")
+  email       String
+  firstName   String?       @map("first_name")
+  lastName    String?       @map("last_name")
+  displayName String?       @map("display_name")
+  company     String?
+  jobTitle    String?       @map("job_title")
+  phone       String?
+  mobile      String?
+  address     String?       @db.Text
+  website     String?
+  avatarUrl   String?       @map("avatar_url")
+  source      ContactSource @default(MANUAL)
+  notes       String?       @db.Text
+  socialProfiles Json       @default("{}") @map("social_profiles")
+  metadata    Json          @default("{}")
+  lastEmailedAt DateTime?   @map("last_emailed_at")
+  emailCount  Int           @default(0) @map("email_count")
+  createdAt   DateTime      @default(now()) @map("created_at")
+  updatedAt   DateTime      @updatedAt @map("updated_at")
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  contactTags  ContactTag[]
+  contactNotes ContactNote[]
+  calendarAttendees CalendarAttendee[]
+
+  @@unique([userId, email])
+  @@index([userId])
+  @@index([email])
+  @@index([company])
+  @@map("contacts")
+}
+
+model ContactTag {
+  contactId String @map("contact_id")
+  tag       String
+
+  contact Contact @relation(fields: [contactId], references: [id], onDelete: Cascade)
+
+  @@id([contactId, tag])
+  @@map("contact_tags")
+}
+
+model ContactNote {
+  id        String   @id @default(cuid())
+  contactId String   @map("contact_id")
+  content   String   @db.Text
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  contact Contact @relation(fields: [contactId], references: [id], onDelete: Cascade)
+
+  @@index([contactId])
+  @@map("contact_notes")
+}
+
+// ═══════════════════════════════════════════════════════════════
+// CALENDAR
+// ═══════════════════════════════════════════════════════════════
+
+model Calendar {
+  id           String           @id @default(cuid())
+  userId       String           @map("user_id")
+  name         String
+  description  String?          @db.Text
+  color        String           @default("#3b82f6")
+  provider     CalendarProvider @default(INTERNAL)
+  externalId   String?          @map("external_id")
+  isPrimary    Boolean          @default(false) @map("is_primary")
+  isVisible    Boolean          @default(true) @map("is_visible")
+  syncToken    String?          @map("sync_token")
+  lastSyncAt   DateTime?        @map("last_sync_at")
+  createdAt    DateTime         @default(now()) @map("created_at")
+  updatedAt    DateTime         @updatedAt @map("updated_at")
+
+  user   User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  events CalendarEvent[]
+
+  @@unique([userId, externalId])
+  @@index([userId])
+  @@map("calendars")
+}
+
+model CalendarEvent {
+  id          String          @id @default(cuid())
+  calendarId  String          @map("calendar_id")
+  title       String
+  description String?         @db.Text
+  location    String?
+  startAt     DateTime        @map("start_at")
+  endAt       DateTime        @map("end_at")
+  isAllDay    Boolean         @default(false) @map("is_all_day")
+  status      EventStatus     @default(CONFIRMED)
+  visibility  EventVisibility @default(PRIVATE)
+  externalId  String?         @map("external_id")
+  meetingUrl  String?         @map("meeting_url")
+  meetingRoomId String?       @map("meeting_room_id")
+  recurrenceRule String?      @map("recurrence_rule")
+  recurrenceFrequency RecurrenceFrequency? @map("recurrence_frequency")
+  recurrenceEnd DateTime?    @map("recurrence_end")
+  reminderMinutes Int[]       @default([]) @map("reminder_minutes")
+  createdAt   DateTime        @default(now()) @map("created_at")
+  updatedAt   DateTime        @updatedAt @map("updated_at")
+
+  calendar  Calendar           @relation(fields: [calendarId], references: [id], onDelete: Cascade)
+  meetingRoom MeetingRoom?     @relation(fields: [meetingRoomId], references: [id])
+  attendees CalendarAttendee[]
+
+  @@unique([calendarId, externalId])
+  @@index([calendarId])
+  @@index([startAt])
+  @@index([endAt])
+  @@map("calendar_events")
+}
+
+model CalendarAttendee {
+  id        String  @id @default(cuid())
+  eventId   String  @map("event_id")
+  contactId String? @map("contact_id")
+  email     String
+  name      String?
+  isOrganizer Boolean @default(false) @map("is_organizer")
+  responseStatus String @default("needsAction") @map("response_status")
+
+  event   CalendarEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  contact Contact?      @relation(fields: [contactId], references: [id])
+
+  @@index([eventId])
+  @@index([email])
+  @@map("calendar_attendees")
+}
+
+model MeetingRoom {
+  id             String   @id @default(cuid())
+  organizationId String   @map("organization_id")
+  name           String
+  capacity       Int?
+  location       String?
+  amenities      String[]
+  isAvailable    Boolean  @default(true) @map("is_available")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  events       CalendarEvent[]
+
+  @@index([organizationId])
+  @@map("meeting_rooms")
+}
+
+// ═══════════════════════════════════════════════════════════════
+// TASKS
+// ═══════════════════════════════════════════════════════════════
+
+model Task {
+  id          String       @id @default(cuid())
+  creatorId   String       @map("creator_id")
+  assigneeId  String?      @map("assignee_id")
+  threadId    String?      @map("thread_id")
+  messageId   String?      @map("message_id")
+  title       String
+  description String?      @db.Text
+  status      TaskStatus   @default(TODO)
+  priority    TaskPriority @default(MEDIUM)
+  dueDate     DateTime?    @map("due_date")
+  completedAt DateTime?    @map("completed_at")
+  sortOrder   Int          @default(0) @map("sort_order")
+  tags        String[]
+  createdAt   DateTime     @default(now()) @map("created_at")
+  updatedAt   DateTime     @updatedAt @map("updated_at")
+
+  creator  User          @relation("TaskCreator", fields: [creatorId], references: [id], onDelete: Cascade)
+  assignee User?         @relation("TaskAssignee", fields: [assigneeId], references: [id])
+  thread   EmailThread?  @relation(fields: [threadId], references: [id])
+  message  EmailMessage? @relation(fields: [messageId], references: [id])
+  comments TaskComment[]
+
+  @@index([creatorId])
+  @@index([assigneeId])
+  @@index([status])
+  @@index([dueDate])
+  @@map("tasks")
+}
+
+model TaskComment {
+  id        String   @id @default(cuid())
+  taskId    String   @map("task_id")
+  userId    String   @map("user_id")
+  content   String   @db.Text
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([taskId])
+  @@map("task_comments")
+}
+
+// ═══════════════════════════════════════════════════════════════
+// RULES ENGINE
+// ═══════════════════════════════════════════════════════════════
+
+model Rule {
+  id          String      @id @default(cuid())
+  userId      String      @map("user_id")
+  name        String
+  description String?
+  trigger     RuleTrigger @default(ON_RECEIVE)
+  isEnabled   Boolean     @default(true) @map("is_enabled")
+  priority    Int         @default(0)
+  stopProcessing Boolean  @default(false) @map("stop_processing")
+  createdAt   DateTime    @default(now()) @map("created_at")
+  updatedAt   DateTime    @updatedAt @map("updated_at")
+
+  user       User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  conditions RuleCondition[]
+  actions    RuleAction[]
+
+  @@index([userId])
+  @@index([isEnabled])
+  @@map("rules")
+}
+
+model RuleCondition {
+  id       String                @id @default(cuid())
+  ruleId   String                @map("rule_id")
+  field    String
+  operator RuleConditionOperator
+  value    String                @db.Text
+  groupIndex Int                 @default(0) @map("group_index")
+
+  rule Rule @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+
+  @@index([ruleId])
+  @@map("rule_conditions")
+}
+
+model RuleAction {
+  id       String         @id @default(cuid())
+  ruleId   String         @map("rule_id")
+  type     RuleActionType
+  params   Json           @default("{}")
+  labelId  String?        @map("label_id")
+  folderId String?        @map("folder_id")
+  sortOrder Int           @default(0) @map("sort_order")
+
+  rule  Rule   @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+  label Label? @relation(fields: [labelId], references: [id])
+
+  @@index([ruleId])
+  @@map("rule_actions")
+}
+
+// ═══════════════════════════════════════════════════════════════
+// TEAM FEATURES
+// ═══════════════════════════════════════════════════════════════
+
+model SharedMailbox {
+  id             String   @id @default(cuid())
+  organizationId String   @map("organization_id")
+  name           String
+  email          String   @unique
+  description    String?
+  settings       Json     @default("{}")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  organization Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  members      SharedMailboxMember[]
+
+  @@index([organizationId])
+  @@map("shared_mailboxes")
+}
+
+model SharedMailboxMember {
+  sharedMailboxId String            @map("shared_mailbox_id")
+  userId          String            @map("user_id")
+  role            SharedMailboxRole @default(MEMBER)
+  joinedAt        DateTime          @default(now()) @map("joined_at")
+
+  sharedMailbox SharedMailbox @relation(fields: [sharedMailboxId], references: [id], onDelete: Cascade)
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([sharedMailboxId, userId])
+  @@map("shared_mailbox_members")
+}
+
+model Delegation {
+  id         String               @id @default(cuid())
+  delegatorId String              @map("delegator_id")
+  delegateId  String              @map("delegate_id")
+  permission DelegationPermission
+  expiresAt  DateTime?            @map("expires_at")
+  createdAt  DateTime             @default(now()) @map("created_at")
+
+  delegator User @relation("Delegator", fields: [delegatorId], references: [id], onDelete: Cascade)
+  delegate  User @relation("Delegate", fields: [delegateId], references: [id], onDelete: Cascade)
+
+  @@unique([delegatorId, delegateId])
+  @@index([delegateId])
+  @@map("delegations")
+}
+
+model InternalNote {
+  id        String   @id @default(cuid())
+  threadId  String   @map("thread_id")
+  userId    String   @map("user_id")
+  content   String   @db.Text
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  thread EmailThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  user   User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([threadId])
+  @@map("internal_notes")
+}
+
+model CollisionLock {
+  id        String   @id @default(cuid())
+  threadId  String   @map("thread_id")
+  userId    String   @map("user_id")
+  action    String
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  thread EmailThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  user   User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([threadId])
+  @@index([expiresAt])
+  @@map("collision_locks")
+}
+
+// ═══════════════════════════════════════════════════════════════
+// NOTIFICATIONS
+// ═══════════════════════════════════════════════════════════════
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String           @map("user_id")
+  type      NotificationType
+  title     String
+  body      String?          @db.Text
+  data      Json             @default("{}")
+  isRead    Boolean          @default(false) @map("is_read")
+  readAt    DateTime?        @map("read_at")
+  createdAt DateTime         @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([isRead])
+  @@index([createdAt])
+  @@map("notifications")
+}
+
+model NotificationPreference {
+  id      String              @id @default(cuid())
+  userId  String              @map("user_id")
+  type    NotificationType
+  channel NotificationChannel
+  enabled Boolean             @default(true)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, type, channel])
+  @@map("notification_preferences")
+}
+
+// ═══════════════════════════════════════════════════════════════
+// SETTINGS
+// ═══════════════════════════════════════════════════════════════
+
+model BlockedSender {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  email     String?
+  domain    String?
+  reason    String?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([email])
+  @@index([domain])
+  @@map("blocked_senders")
+}
+
+model VacationResponder {
+  id         String    @id @default(cuid())
+  userId     String    @map("user_id")
+  isEnabled  Boolean   @default(false) @map("is_enabled")
+  subject    String?
+  body       String    @db.Text
+  startDate  DateTime? @map("start_date")
+  endDate    DateTime? @map("end_date")
+  excludeContacts Boolean @default(true) @map("exclude_contacts")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("vacation_responders")
+}
+
+// ═══════════════════════════════════════════════════════════════
+// EMAIL QUEUE (OUTBOUND)
+// ═══════════════════════════════════════════════════════════════
+
+model EmailQueue {
+  id           String           @id @default(cuid())
+  messageId    String?          @map("message_id")
+  fromAddress  String           @map("from_address")
+  toAddresses  String[]         @map("to_addresses")
+  subject      String
+  payload      Json
+  status       EmailQueueStatus @default(PENDING)
+  attempts     Int              @default(0)
+  maxAttempts  Int              @default(3) @map("max_attempts")
+  lastError    String?          @map("last_error") @db.Text
+  scheduledAt  DateTime?        @map("scheduled_at")
+  processedAt  DateTime?        @map("processed_at")
+  createdAt    DateTime         @default(now()) @map("created_at")
+  updatedAt    DateTime         @updatedAt @map("updated_at")
+
+  @@index([status])
+  @@index([scheduledAt])
+  @@index([createdAt])
+  @@map("email_queue")
+}
+
+// ═══════════════════════════════════════════════════════════════
+// AI USAGE TRACKING
+// ═══════════════════════════════════════════════════════════════
+
+model AiUsageLog {
+  id           String     @id @default(cuid())
+  userId       String     @map("user_id")
+  provider     AiProvider
+  feature      AiFeature
+  model        String?
+  inputTokens  Int        @default(0) @map("input_tokens")
+  outputTokens Int        @default(0) @map("output_tokens")
+  totalTokens  Int        @default(0) @map("total_tokens")
+  costUsd      Decimal    @default(0) @map("cost_usd") @db.Decimal(10, 6)
+  latencyMs    Int?       @map("latency_ms")
+  metadata     Json       @default("{}")
+  createdAt    DateTime   @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([feature])
+  @@index([createdAt])
+  @@map("ai_usage_logs")
+}
+
+// ═══════════════════════════════════════════════════════════════
+// ADMIN & AUDIT
+// ═══════════════════════════════════════════════════════════════
+
+model AuditLog {
+  id             String      @id @default(cuid())
+  organizationId String?     @map("organization_id")
+  userId         String?     @map("user_id")
+  action         AuditAction
+  resource       String
+  resourceId     String?     @map("resource_id")
+  oldValue       Json?       @map("old_value")
+  newValue       Json?       @map("new_value")
+  ipAddress      String?     @map("ip_address")
+  userAgent      String?     @map("user_agent") @db.Text
+  metadata       Json        @default("{}")
+  createdAt      DateTime    @default(now()) @map("created_at")
+
+  organization Organization? @relation(fields: [organizationId], references: [id])
+  user         User?         @relation(fields: [userId], references: [id])
+
+  @@index([organizationId])
+  @@index([userId])
+  @@index([action])
+  @@index([resource])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+model ApiKey {
+  id             String      @id @default(cuid())
+  organizationId String?     @map("organization_id")
+  userId         String?     @map("user_id")
+  name           String
+  keyHash        String      @unique @map("key_hash")
+  keyPrefix      String      @map("key_prefix")
+  scopes         ApiKeyScope[]
+  expiresAt      DateTime?   @map("expires_at")
+  lastUsedAt     DateTime?   @map("last_used_at")
+  revokedAt      DateTime?   @map("revoked_at")
+  createdAt      DateTime    @default(now()) @map("created_at")
+
+  organization Organization? @relation(fields: [organizationId], references: [id])
+  user         User?         @relation(fields: [userId], references: [id])
+
+  @@index([keyHash])
+  @@index([organizationId])
+  @@map("api_keys")
+}

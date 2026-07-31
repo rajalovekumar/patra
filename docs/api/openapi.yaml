@@ -1,0 +1,1463 @@
+openapi: 3.1.0
+info:
+  title: MailSphere AI API
+  version: 1.0.0
+  description: |
+    Enterprise-grade email platform REST API.
+    Full interactive documentation available at `/api/docs` (Swagger UI).
+  contact:
+    name: MailSphere AI
+    url: https://mailsphere.ai
+  license:
+    name: Proprietary
+
+servers:
+  - url: http://localhost:4000/api/v1
+    description: Local development
+  - url: https://api.mailsphere.ai/v1
+    description: Production
+
+tags:
+  - name: Auth
+    description: Authentication and session management
+  - name: Users
+    description: User profile and settings
+  - name: Email Accounts
+    description: Connected email account management
+  - name: Folders
+    description: Email folder operations
+  - name: Labels
+    description: Label management
+  - name: Threads
+    description: Email thread operations
+  - name: Messages
+    description: Individual email message operations
+  - name: Compose
+    description: Email composition and sending
+  - name: Attachments
+    description: File attachment management
+  - name: Search
+    description: Email search and natural language queries
+  - name: Contacts
+    description: CRM contact management
+  - name: Calendar
+    description: Calendar and event management
+  - name: Tasks
+    description: Task management
+  - name: Rules
+    description: Email rules and automation
+  - name: AI
+    description: AI-powered email features
+  - name: Teams
+    description: Shared mailboxes and team collaboration
+  - name: Notifications
+    description: Notification management
+  - name: Settings
+    description: User settings and preferences
+  - name: Admin
+    description: Organization administration
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-API-Key
+
+  schemas:
+    Error:
+      type: object
+      required: [statusCode, message]
+      properties:
+        statusCode:
+          type: integer
+        message:
+          type: string
+        error:
+          type: string
+        details:
+          type: array
+          items:
+            type: object
+
+    PaginationMeta:
+      type: object
+      properties:
+        page:
+          type: integer
+        limit:
+          type: integer
+        total:
+          type: integer
+        totalPages:
+          type: integer
+        hasNext:
+          type: boolean
+        hasPrev:
+          type: boolean
+
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+        email:
+          type: string
+          format: email
+        firstName:
+          type: string
+        lastName:
+          type: string
+        displayName:
+          type: string
+        avatarUrl:
+          type: string
+          format: uri
+        theme:
+          type: string
+          enum: [LIGHT, DARK, SYSTEM]
+        locale:
+          type: string
+        timezone:
+          type: string
+        status:
+          type: string
+          enum: [ACTIVE, INACTIVE, SUSPENDED, PENDING_VERIFICATION]
+        createdAt:
+          type: string
+          format: date-time
+
+    AuthTokens:
+      type: object
+      properties:
+        accessToken:
+          type: string
+        refreshToken:
+          type: string
+        expiresIn:
+          type: integer
+        tokenType:
+          type: string
+          default: Bearer
+
+    EmailThread:
+      type: object
+      properties:
+        id:
+          type: string
+        subject:
+          type: string
+        snippet:
+          type: string
+        participants:
+          type: array
+          items:
+            type: string
+        messageCount:
+          type: integer
+        unreadCount:
+          type: integer
+        hasAttachments:
+          type: boolean
+        isStarred:
+          type: boolean
+        isImportant:
+          type: boolean
+        isPinned:
+          type: boolean
+        labels:
+          type: array
+          items:
+            $ref: '#/components/schemas/Label'
+        lastMessageAt:
+          type: string
+          format: date-time
+        aiSummary:
+          type: string
+        aiCategory:
+          type: string
+        aiPriority:
+          type: string
+          enum: [LOW, NORMAL, HIGH, URGENT]
+
+    EmailMessage:
+      type: object
+      properties:
+        id:
+          type: string
+        threadId:
+          type: string
+        direction:
+          type: string
+          enum: [INBOUND, OUTBOUND]
+        status:
+          type: string
+          enum: [DRAFT, QUEUED, SENDING, SENT, DELIVERED, FAILED, SCHEDULED]
+        from:
+          $ref: '#/components/schemas/EmailAddress'
+        to:
+          type: array
+          items:
+            $ref: '#/components/schemas/EmailAddress'
+        cc:
+          type: array
+          items:
+            $ref: '#/components/schemas/EmailAddress'
+        bcc:
+          type: array
+          items:
+            $ref: '#/components/schemas/EmailAddress'
+        subject:
+          type: string
+        bodyHtml:
+          type: string
+        bodyText:
+          type: string
+        priority:
+          type: string
+          enum: [LOW, NORMAL, HIGH, URGENT]
+        isRead:
+          type: boolean
+        isStarred:
+          type: boolean
+        hasAttachments:
+          type: boolean
+        attachments:
+          type: array
+          items:
+            $ref: '#/components/schemas/Attachment'
+        labels:
+          type: array
+          items:
+            $ref: '#/components/schemas/Label'
+        scheduledAt:
+          type: string
+          format: date-time
+        sentAt:
+          type: string
+          format: date-time
+        receivedAt:
+          type: string
+          format: date-time
+
+    EmailAddress:
+      type: object
+      properties:
+        address:
+          type: string
+          format: email
+        name:
+          type: string
+
+    Attachment:
+      type: object
+      properties:
+        id:
+          type: string
+        filename:
+          type: string
+        contentType:
+          type: string
+        sizeBytes:
+          type: integer
+        disposition:
+          type: string
+          enum: [ATTACHMENT, INLINE]
+        downloadUrl:
+          type: string
+          format: uri
+
+    Label:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        color:
+          type: string
+        isSystem:
+          type: boolean
+
+    Folder:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        type:
+          type: string
+          enum: [INBOX, SENT, DRAFTS, SPAM, TRASH, ARCHIVE, STARRED, IMPORTANT, SNOOZED, CUSTOM, SHARED]
+        unreadCount:
+          type: integer
+        totalCount:
+          type: integer
+        isPinned:
+          type: boolean
+
+    Contact:
+      type: object
+      properties:
+        id:
+          type: string
+        email:
+          type: string
+        firstName:
+          type: string
+        lastName:
+          type: string
+        company:
+          type: string
+        phone:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+        emailCount:
+          type: integer
+        lastEmailedAt:
+          type: string
+          format: date-time
+
+    CalendarEvent:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        location:
+          type: string
+        startAt:
+          type: string
+          format: date-time
+        endAt:
+          type: string
+          format: date-time
+        isAllDay:
+          type: boolean
+        status:
+          type: string
+          enum: [CONFIRMED, TENTATIVE, CANCELLED]
+        attendees:
+          type: array
+          items:
+            type: object
+            properties:
+              email:
+                type: string
+              name:
+                type: string
+              responseStatus:
+                type: string
+
+    Task:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        status:
+          type: string
+          enum: [TODO, IN_PROGRESS, IN_REVIEW, BLOCKED, DONE, CANCELLED]
+        priority:
+          type: string
+          enum: [LOW, MEDIUM, HIGH, URGENT]
+        dueDate:
+          type: string
+          format: date-time
+        assignee:
+          $ref: '#/components/schemas/User'
+
+    AiRequest:
+      type: object
+      required: [feature]
+      properties:
+        feature:
+          type: string
+          enum:
+            - REPLY
+            - SUMMARY
+            - REWRITE
+            - TRANSLATE
+            - TONE
+            - GRAMMAR
+            - DRAFT_GENERATOR
+            - SEARCH_ASSISTANT
+        messageId:
+          type: string
+        threadId:
+          type: string
+        prompt:
+          type: string
+        options:
+          type: object
+          properties:
+            tone:
+              type: string
+            language:
+              type: string
+            provider:
+              type: string
+              enum: [OPENAI, ANTHROPIC, GOOGLE_GEMINI]
+
+    AiResponse:
+      type: object
+      properties:
+        content:
+          type: string
+        provider:
+          type: string
+        model:
+          type: string
+        tokensUsed:
+          type: integer
+
+    SearchRequest:
+      type: object
+      properties:
+        query:
+          type: string
+          description: Natural language or keyword search query
+        filters:
+          type: object
+          properties:
+            from:
+              type: string
+            to:
+              type: string
+            subject:
+              type: string
+            hasAttachment:
+              type: boolean
+            isUnread:
+              type: boolean
+            isStarred:
+              type: boolean
+            labelIds:
+              type: array
+              items:
+                type: string
+            folderId:
+              type: string
+            dateFrom:
+              type: string
+              format: date
+            dateTo:
+              type: string
+              format: date
+        page:
+          type: integer
+          default: 1
+        limit:
+          type: integer
+          default: 25
+
+    Rule:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        trigger:
+          type: string
+          enum: [ON_RECEIVE, ON_SEND, SCHEDULED]
+        isEnabled:
+          type: boolean
+        conditions:
+          type: array
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+              operator:
+                type: string
+              value:
+                type: string
+        actions:
+          type: array
+          items:
+            type: object
+            properties:
+              type:
+                type: string
+              params:
+                type: object
+
+security:
+  - BearerAuth: []
+
+paths:
+  # ─── AUTH ───────────────────────────────────────────────
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Register with email and password
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password, firstName, lastName]
+              properties:
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                  minLength: 8
+                firstName:
+                  type: string
+                lastName:
+                  type: string
+      responses:
+        '201':
+          description: User registered
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthTokens'
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Login with email and password
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email:
+                  type: string
+                password:
+                  type: string
+      responses:
+        '200':
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthTokens'
+
+  /auth/oauth/google:
+    get:
+      tags: [Auth]
+      summary: Initiate Google OAuth flow
+      security: []
+      responses:
+        '302':
+          description: Redirect to Google consent screen
+
+  /auth/oauth/google/callback:
+    get:
+      tags: [Auth]
+      summary: Google OAuth callback
+      security: []
+      responses:
+        '200':
+          description: OAuth successful
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthTokens'
+
+  /auth/oauth/microsoft:
+    get:
+      tags: [Auth]
+      summary: Initiate Microsoft OAuth flow
+      security: []
+      responses:
+        '302':
+          description: Redirect to Microsoft consent screen
+
+  /auth/passkey/register/options:
+    post:
+      tags: [Auth]
+      summary: Get WebAuthn registration options
+      responses:
+        '200':
+          description: Registration challenge
+
+  /auth/passkey/register/verify:
+    post:
+      tags: [Auth]
+      summary: Verify passkey registration
+      responses:
+        '201':
+          description: Passkey registered
+
+  /auth/passkey/login/options:
+    post:
+      tags: [Auth]
+      summary: Get WebAuthn authentication options
+      security: []
+      responses:
+        '200':
+          description: Authentication challenge
+
+  /auth/passkey/login/verify:
+    post:
+      tags: [Auth]
+      summary: Verify passkey authentication
+      security: []
+      responses:
+        '200':
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthTokens'
+
+  /auth/2fa/setup:
+    post:
+      tags: [Auth]
+      summary: Setup two-factor authentication
+      responses:
+        '200':
+          description: 2FA setup data (QR code URI, backup codes)
+
+  /auth/2fa/verify:
+    post:
+      tags: [Auth]
+      summary: Verify 2FA code during login
+      security: []
+      responses:
+        '200':
+          description: 2FA verified
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthTokens'
+
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      summary: Refresh access token
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refreshToken]
+              properties:
+                refreshToken:
+                  type: string
+      responses:
+        '200':
+          description: Tokens refreshed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthTokens'
+
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Logout and revoke session
+      responses:
+        '204':
+          description: Logged out
+
+  # ─── USERS ──────────────────────────────────────────────
+  /users/me:
+    get:
+      tags: [Users]
+      summary: Get current user profile
+      responses:
+        '200':
+          description: User profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+    patch:
+      tags: [Users]
+      summary: Update current user profile
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                firstName:
+                  type: string
+                lastName:
+                  type: string
+                displayName:
+                  type: string
+                theme:
+                  type: string
+                locale:
+                  type: string
+                timezone:
+                  type: string
+      responses:
+        '200':
+          description: Updated profile
+
+  # ─── EMAIL ACCOUNTS ─────────────────────────────────────
+  /email-accounts:
+    get:
+      tags: [Email Accounts]
+      summary: List connected email accounts
+      responses:
+        '200':
+          description: List of email accounts
+    post:
+      tags: [Email Accounts]
+      summary: Connect a new email account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, provider]
+              properties:
+                email:
+                  type: string
+                provider:
+                  type: string
+                  enum: [IMAP, GMAIL_API, MICROSOFT_GRAPH]
+                imapHost:
+                  type: string
+                smtpHost:
+                  type: string
+                credentials:
+                  type: object
+      responses:
+        '201':
+          description: Account connected
+
+  /email-accounts/{accountId}/sync:
+    post:
+      tags: [Email Accounts]
+      summary: Trigger manual sync for an account
+      parameters:
+        - name: accountId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '202':
+          description: Sync job queued
+
+  # ─── FOLDERS ────────────────────────────────────────────
+  /folders:
+    get:
+      tags: [Folders]
+      summary: List all folders with counts
+      responses:
+        '200':
+          description: Folder list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Folder'
+
+  # ─── THREADS ────────────────────────────────────────────
+  /threads:
+    get:
+      tags: [Threads]
+      summary: List email threads
+      parameters:
+        - name: folderId
+          in: query
+          schema:
+            type: string
+        - name: labelId
+          in: query
+          schema:
+            type: string
+        - name: isUnread
+          in: query
+          schema:
+            type: boolean
+        - name: isStarred
+          in: query
+          schema:
+            type: boolean
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 25
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [lastMessageAt, subject, fromAddress]
+            default: lastMessageAt
+        - name: order
+          in: query
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: desc
+      responses:
+        '200':
+          description: Paginated thread list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/EmailThread'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
+
+  /threads/{threadId}:
+    get:
+      tags: [Threads]
+      summary: Get thread with all messages
+      parameters:
+        - name: threadId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Thread detail with messages
+
+  /threads/{threadId}/archive:
+    post:
+      tags: [Threads]
+      summary: Archive a thread
+      parameters:
+        - name: threadId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Thread archived
+
+  /threads/{threadId}/snooze:
+    post:
+      tags: [Threads]
+      summary: Snooze a thread
+      parameters:
+        - name: threadId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [snoozeUntil]
+              properties:
+                snoozeUntil:
+                  type: string
+                  format: date-time
+      responses:
+        '200':
+          description: Thread snoozed
+
+  # ─── MESSAGES ───────────────────────────────────────────
+  /messages/{messageId}:
+    get:
+      tags: [Messages]
+      summary: Get a single message
+      parameters:
+        - name: messageId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Message detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmailMessage'
+    delete:
+      tags: [Messages]
+      summary: Delete a message
+      parameters:
+        - name: messageId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Message deleted
+
+  /messages/{messageId}/read:
+    post:
+      tags: [Messages]
+      summary: Mark message as read
+      parameters:
+        - name: messageId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Marked as read
+
+  /messages/{messageId}/star:
+    post:
+      tags: [Messages]
+      summary: Toggle star on message
+      parameters:
+        - name: messageId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Star toggled
+
+  /messages/batch:
+    post:
+      tags: [Messages]
+      summary: Batch operations on messages
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [messageIds, action]
+              properties:
+                messageIds:
+                  type: array
+                  items:
+                    type: string
+                action:
+                  type: string
+                  enum: [read, unread, star, unstar, archive, delete, spam, move, label]
+                params:
+                  type: object
+      responses:
+        '200':
+          description: Batch operation completed
+
+  # ─── COMPOSE ────────────────────────────────────────────
+  /compose/draft:
+    post:
+      tags: [Compose]
+      summary: Save or update a draft
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                messageId:
+                  type: string
+                to:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/EmailAddress'
+                cc:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/EmailAddress'
+                bcc:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/EmailAddress'
+                subject:
+                  type: string
+                bodyHtml:
+                  type: string
+                attachmentIds:
+                  type: array
+                  items:
+                    type: string
+      responses:
+        '200':
+          description: Draft saved
+
+  /compose/send:
+    post:
+      tags: [Compose]
+      summary: Send an email
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [to, subject, bodyHtml]
+              properties:
+                to:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/EmailAddress'
+                cc:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/EmailAddress'
+                bcc:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/EmailAddress'
+                subject:
+                  type: string
+                bodyHtml:
+                  type: string
+                priority:
+                  type: string
+                attachmentIds:
+                  type: array
+                  items:
+                    type: string
+                scheduledAt:
+                  type: string
+                  format: date-time
+                inReplyTo:
+                  type: string
+      responses:
+        '202':
+          description: Email queued for sending
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  messageId:
+                    type: string
+                  undoToken:
+                    type: string
+                  undoExpiresAt:
+                    type: string
+                    format: date-time
+
+  /compose/undo/{undoToken}:
+    post:
+      tags: [Compose]
+      summary: Undo a sent email within the undo window
+      parameters:
+        - name: undoToken
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Send cancelled
+
+  # ─── ATTACHMENTS ────────────────────────────────────────
+  /attachments/upload:
+    post:
+      tags: [Attachments]
+      summary: Upload an attachment
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '201':
+          description: Attachment uploaded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Attachment'
+
+  /attachments/{attachmentId}/download:
+    get:
+      tags: [Attachments]
+      summary: Download an attachment
+      parameters:
+        - name: attachmentId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '302':
+          description: Redirect to presigned S3 URL
+
+  # ─── SEARCH ─────────────────────────────────────────────
+  /search:
+    post:
+      tags: [Search]
+      summary: Search emails (keyword and natural language)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SearchRequest'
+      responses:
+        '200':
+          description: Search results
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/EmailThread'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
+                  interpretedQuery:
+                    type: object
+                    description: AI-parsed query filters
+
+  # ─── CONTACTS ───────────────────────────────────────────
+  /contacts:
+    get:
+      tags: [Contacts]
+      summary: List contacts
+      parameters:
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: tag
+          in: query
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Contact list
+    post:
+      tags: [Contacts]
+      summary: Create a contact
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Contact'
+      responses:
+        '201':
+          description: Contact created
+
+  /contacts/{contactId}/timeline:
+    get:
+      tags: [Contacts]
+      summary: Get contact email timeline
+      parameters:
+        - name: contactId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Email timeline for contact
+
+  # ─── CALENDAR ───────────────────────────────────────────
+  /calendar/events:
+    get:
+      tags: [Calendar]
+      summary: List calendar events
+      parameters:
+        - name: start
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date-time
+        - name: end
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date-time
+      responses:
+        '200':
+          description: Event list
+    post:
+      tags: [Calendar]
+      summary: Create a calendar event
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CalendarEvent'
+      responses:
+        '201':
+          description: Event created
+
+  # ─── TASKS ──────────────────────────────────────────────
+  /tasks:
+    get:
+      tags: [Tasks]
+      summary: List tasks
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+        - name: assigneeId
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Task list
+    post:
+      tags: [Tasks]
+      summary: Create a task
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Task'
+      responses:
+        '201':
+          description: Task created
+
+  /tasks/from-email/{messageId}:
+    post:
+      tags: [Tasks]
+      summary: Convert email to task
+      parameters:
+        - name: messageId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '201':
+          description: Task created from email
+
+  # ─── RULES ──────────────────────────────────────────────
+  /rules:
+    get:
+      tags: [Rules]
+      summary: List email rules
+      responses:
+        '200':
+          description: Rule list
+    post:
+      tags: [Rules]
+      summary: Create a rule
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Rule'
+      responses:
+        '201':
+          description: Rule created
+
+  # ─── AI ─────────────────────────────────────────────────
+  /ai/generate:
+    post:
+      tags: [AI]
+      summary: Generate AI content for an email
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AiRequest'
+      responses:
+        '200':
+          description: AI generated content
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiResponse'
+
+  /ai/summary/{threadId}:
+    post:
+      tags: [AI]
+      summary: Generate thread summary
+      parameters:
+        - name: threadId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Thread summary
+
+  # ─── TEAMS ──────────────────────────────────────────────
+  /teams/shared-mailboxes:
+    get:
+      tags: [Teams]
+      summary: List shared mailboxes
+      responses:
+        '200':
+          description: Shared mailbox list
+
+  /teams/shared-mailboxes/{mailboxId}/threads:
+    get:
+      tags: [Teams]
+      summary: List threads in shared mailbox
+      parameters:
+        - name: mailboxId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Shared mailbox threads
+
+  # ─── NOTIFICATIONS ──────────────────────────────────────
+  /notifications:
+    get:
+      tags: [Notifications]
+      summary: List notifications
+      parameters:
+        - name: isRead
+          in: query
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: Notification list
+
+  /notifications/read-all:
+    post:
+      tags: [Notifications]
+      summary: Mark all notifications as read
+      responses:
+        '200':
+          description: All marked as read
+
+  # ─── SETTINGS ─────────────────────────────────────────────
+  /settings/signatures:
+    get:
+      tags: [Settings]
+      summary: List email signatures
+      responses:
+        '200':
+          description: Signature list
+    post:
+      tags: [Settings]
+      summary: Create a signature
+      responses:
+        '201':
+          description: Signature created
+
+  /settings/rules:
+    get:
+      tags: [Settings]
+      summary: List blocked senders and filters
+      responses:
+        '200':
+          description: Settings
+
+  /settings/vacation-responder:
+    get:
+      tags: [Settings]
+      summary: Get vacation responder settings
+      responses:
+        '200':
+          description: Vacation responder config
+    put:
+      tags: [Settings]
+      summary: Update vacation responder
+      responses:
+        '200':
+          description: Updated
+
+  # ─── ADMIN ──────────────────────────────────────────────
+  /admin/users:
+    get:
+      tags: [Admin]
+      summary: List organization users
+      responses:
+        '200':
+          description: User list
+
+  /admin/analytics:
+    get:
+      tags: [Admin]
+      summary: Get usage analytics
+      parameters:
+        - name: period
+          in: query
+          schema:
+            type: string
+            enum: [day, week, month, year]
+      responses:
+        '200':
+          description: Analytics data
+
+  /admin/audit-logs:
+    get:
+      tags: [Admin]
+      summary: List audit logs
+      parameters:
+        - name: action
+          in: query
+          schema:
+            type: string
+        - name: userId
+          in: query
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Audit log entries
+
+  /admin/ai-usage:
+    get:
+      tags: [Admin]
+      summary: Get AI usage statistics
+      responses:
+        '200':
+          description: AI usage data

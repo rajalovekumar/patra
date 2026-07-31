@@ -1,0 +1,31 @@
+{
+  "name": "mailsphere-ai",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Enterprise-grade email platform with AI capabilities",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=20.0.0",
+    "pnpm": ">=9.0.0"
+  },
+  "packageManager": "pnpm@9.15.4",
+  "scripts": {
+    "build": "turbo run build",
+    "dev": "turbo run dev",
+    "lint": "turbo run lint",
+    "test": "turbo run test",
+    "test:e2e": "turbo run test:e2e",
+    "typecheck": "turbo run typecheck",
+    "db:generate": "pnpm --filter @mailsphere/database db:generate",
+    "db:migrate": "pnpm --filter @mailsphere/database db:migrate",
+    "db:push": "pnpm --filter @mailsphere/database db:push",
+    "db:studio": "pnpm --filter @mailsphere/database db:studio",
+    "docker:up": "docker compose up -d",
+    "docker:down": "docker compose down",
+    "docker:logs": "docker compose logs -f"
+  },
+  "devDependencies": {
+    "turbo": "^2.3.3",
+    "typescript": "^5.7.3"
+  }
+}
