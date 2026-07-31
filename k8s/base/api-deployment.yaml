@@ -1,0 +1,55 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mailsphere-api
+  labels:
+    app: mailsphere-api
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: mailsphere-api
+  template:
+    metadata:
+      labels:
+        app: mailsphere-api
+    spec:
+      containers:
+        - name: api
+          image: mailsphere/api:latest
+          ports:
+            - containerPort: 4000
+          envFrom:
+            - secretRef:
+                name: mailsphere-secrets
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "250m"
+            limits:
+              memory: "512Mi"
+              cpu: "500m"
+          livenessProbe:
+            httpGet:
+              path: /api/v1/health
+              port: 4000
+            initialDelaySeconds: 30
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /api/v1/health
+              port: 4000
+            initialDelaySeconds: 5
+            periodSeconds: 5
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mailsphere-api
+spec:
+  selector:
+    app: mailsphere-api
+  ports:
+    - port: 4000
+      targetPort: 4000
+  type: ClusterIP
